@@ -1,7 +1,6 @@
 import { useContext } from "react";
-import { AuthContext } from "../context/AuthContext";
+import { Session } from "../ui";
+
 export function useAuth() {
-  const value = useContext(AuthContext);
-  if (!value) throw Error("AuthProvider is required");
-  return value;
+  return useContext(Session);
 }

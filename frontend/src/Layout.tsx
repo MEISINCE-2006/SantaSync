@@ -1,5 +1,4 @@
-import { useAuth } from "./hooks/useAuth";
-import { useState } from "react";
+﻿import { useContext, useState } from "react";
 import { NavLink, Link, Outlet, useLocation } from "react-router-dom";
 import {
   House,
@@ -16,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { ThemeToggle, Logo, useData, useAction } from "./ui";
+import { Session, ThemeToggle, Logo, useData, useAction } from "./ui";
 import { notifications } from "./api";
 const links = [
   ["dashboard", "Dashboard", House],
@@ -30,7 +29,7 @@ const links = [
   ["settings", "Settings", Settings],
 ] as const;
 function Sidebar({ close }: { close: () => void }) {
-  const { logout } = useAuth();
+  const { logout } = useContext(Session);
   return (
     <aside>
       <div className="between">
@@ -127,7 +126,7 @@ export function NotificationDropdown({ full = false }: { full?: boolean }) {
 }
 export default function AppLayout() {
   const [open, set] = useState(innerWidth >= 950),
-    { user, logout } = useAuth(),
+    { user, logout } = useContext(Session),
     { pathname } = useLocation();
   return (
     <div className="shell">

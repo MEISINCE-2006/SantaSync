@@ -1,7 +1,6 @@
-import { useAuth } from "./hooks/useAuth";
-import { useState } from "react";
+﻿import { useContext, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { CountdownTimer, EmptyState, useData } from "./ui";
+import { Session, CountdownTimer, EmptyState, useData } from "./ui";
 import { NotificationDropdown } from "./Layout";
 import { api } from "./api";
 import { budget, today, type Exchange } from "./types";
@@ -39,7 +38,7 @@ function EventCard({ e, tab }: { e: Exchange; tab: string }) {
   );
 }
 export default function Dashboard() {
-  const { user } = useAuth(),
+  const { user } = useContext(Session),
     p = useLocation().pathname.slice(1),
     home = p === "dashboard",
     [search, set] = useState(""),
@@ -47,13 +46,7 @@ export default function Dashboard() {
   const year =
     Number(today().slice(0, 4)) + (today().slice(5) > "12-25" ? 1 : 0);
   if (p === "notifications") return <NotificationDropdown full />;
-  if (!data)
-    return (
-      <>
-        {home && <h2>Welcome, {user?.name.split(" ")[0]}</h2>}
-        {loading}
-      </>
-    );
+  if (!data) return loading;
   const events = data.filter((e) =>
     e.name.toLowerCase().includes(search.toLowerCase()),
   );

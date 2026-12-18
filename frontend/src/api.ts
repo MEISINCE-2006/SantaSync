@@ -1,4 +1,4 @@
-import axios from "axios";
+﻿import axios from "axios";
 import { auth, mock } from "./auth";
 import type {
   Exchange,
@@ -49,14 +49,56 @@ async function call<T>(
   method = "GET",
   data?: unknown,
 ): Promise<T> {
-  if (import.meta.env.DEV && mock)
+
+  // Existing mock mode
+  if (import.meta.env.DEV && mock) {
     return structuredClone(
-      await (await import("./mock")).respond(url, method, data),
+      await (await import("./mock")).respond(
+        url,
+        method,
+        data
+      )
     ) as T;
-  const response = await client.request<T>({ url, method, data });
-  if (String(response.headers["content-type"]).includes("text/html"))
-    throw Error("Exchange API unavailable. Check VITE_API_BASE_URL.");
-  return response.data;
+  }
+
+  const baseURL = import.meta.env.VITE_API_BASE_URL;
+
+  // Temporary support while backend is being developed
+  if (import.meta.env.DEV && !baseURL?.trim()) {
+
+    if (
+      method.toUpperCase() === "GET" &&
+      (url === "/events" || url === "/notifications")
+    ) {
+      return [] as unknown as T;
+    }
+
+    throw new Error(
+      "Backend API is not configured yet."
+    );
+  }
+
+  if (!baseURL?.trim()) {
+    throw new Error("API configuration is missing.");
+  }
+
+  // Actual backend request
+  const result = await client.request<T>({
+    url,
+    method,
+    data
+  });
+
+  // Ensure list endpoints return arrays
+  if (
+    method.toUpperCase() === "GET" &&
+    (url === "/events" || url === "/notifications") &&
+    !Array.isArray(result.data)
+  ) {
+    throw new Error("Invalid API response: expected an array");
+  }
+
+  return result.data;
 }
 const path = (id: string) => "/events/" + encodeURIComponent(id);
 export const api = {
