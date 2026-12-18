@@ -1,5 +1,6 @@
-﻿import { Link } from "react-router-dom";
-import { useContext } from "react";
+import { useAuth } from "./hooks/useAuth";
+import { Link } from "react-router-dom";
+
 import {
   ArrowRight,
   Ticket,
@@ -10,9 +11,9 @@ import {
   RefreshCw,
   Snowflake,
 } from "lucide-react";
-import { Session, Logo, ThemeToggle } from "./ui";
+import { Logo, ThemeToggle } from "./ui";
 function Navbar() {
-  const { user } = useContext(Session);
+  const { user } = useAuth();
   return (
     <header className="between">
       <Logo />

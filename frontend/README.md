@@ -1,4 +1,4 @@
-﻿# SantaSync
+# SantaSync
 
 React + TypeScript SPA for AWS Winter Hacks. Run from this directory with Node 24 and npm.
 
@@ -6,11 +6,11 @@ React + TypeScript SPA for AWS Winter Hacks. Run from this directory with Node 2
 
 ```powershell
 npm ci
-Copy-Item .env.example .env.local
+Copy-Item .env.example .env # only for a new checkout; fill in the Cognito values
 npm run dev
 ```
 
-Use the URL printed by Vite. With VITE_USE_MOCK=true in development only, login with **demo@example.com / Winter123!**, or create a fictional account and use code **123456** for verification or reset. No email is sent. Mock accounts and exchanges are per-tab memory fixtures; reloading resets everything except theme. Do not enter real credentials. No cross-device sharing in this mode.
+Use the URL printed by Vite. Real Cognito is the default. For an isolated demo set VITE_USE_MOCK=true in .env and restart Vite. With VITE_USE_MOCK=true in development only, login with **demo@example.com / Winter123!**, or create a fictional account and use code **123456** for verification or reset. In mock mode only, no email is sent. Mock accounts and exchanges are per-tab memory fixtures; reloading resets everything except theme. Do not enter real credentials in mock mode. No cross-device sharing in this mode.
 
 - Coffee club: configure pairs, simulate an impossible draw, then turn simulation off and draw. Reveal under My Assignment.
 - Studio Christmas → Participants: review the pending withdrawal. Try a conflict before success. Removing the first fixture recipient also demonstrates a private change notification. Metrics are simulated, not computed by a matching engine.
@@ -26,11 +26,11 @@ npx playwright install chromium
 npm test
 ```
 
-Alternatively use installed Edge by setting $env:BROWSER_CHANNEL='msedge' before npm test. Stop the local dev server before running Playwright (Vite command lock). Tests use a dedicated dev server, in-memory data and intercepted HTTP failures, not AWS.
+Alternatively use installed Edge by setting $env:BROWSER_CHANNEL='msedge' before npm test. Run npm run test:cognito for the real Amplify client with intercepted Cognito responses. Tests use a dedicated dev server, in-memory data and intercepted HTTP failures, not AWS.
 
 ## Backend handoff
 
-Set VITE_USE_MOCK=false, VITE_API_BASE_URL to the HTTPS API stage, VITE_USER_POOL_ID and VITE_USER_POOL_CLIENT_ID to public Cognito identifiers. Restart Vite after changes. All VITE_ values are public. Never provide an app client secret or AWS keys. Configure a Cognito SPA client with email sign-in, verification by code, password recovery, name and writable string attributes custom:city and custom:reminders. This flow expects sign-in without additional MFA challenges.
+Set VITE_USE_MOCK=false, VITE_API_BASE_URL to the HTTPS API stage, VITE_AWS_REGION to ap-south-1 and VITE_COGNITO_USER_POOL_ID and VITE_COGNITO_CLIENT_ID to public Cognito identifiers. Restart Vite after changes. All VITE_ values are public. Never provide an app client secret or AWS keys. Configure a Cognito SPA client with email sign-in, verification by code, password recovery, readable email and readable/writable name. City and reminder settings are demo-only until a participant profile API is available. This flow expects sign-in without additional MFA challenges.
 
 [API client](src/api.ts) and [DTOs](src/types.ts) define the proposed JSON contract; responses are unwrapped, not API Gateway envelopes. Send Cognito access tokens as Bearer tokens. Allow the hosted origin and Authorization/Content-Type via CORS. GET retries once for network/5xx errors. 401 ends the local session; 403 shows denial. No mutation retries. Enforce roles, capacity, registration dates, validated prices, pair constraints and concurrency server-side.
 
