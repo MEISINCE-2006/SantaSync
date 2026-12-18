@@ -1,25 +1,12 @@
-﻿import {
-  Component,
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useRef,
-  type ReactNode,
-} from "react";
+import { useAuth } from "./hooks/useAuth";
+import { Component, useState, useEffect, useRef, type ReactNode } from "react";
 import { Gift, Moon, Sun, Eye, EyeOff, LoaderCircle, Copy } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import type { Profile, Exchange } from "./types";
-export const Session = createContext<{
-  user: Profile | null;
-  refresh: () => Promise<void>;
-  logout: () => void;
-  dark: boolean;
-  toggle: () => void;
-}>(null!);
+import type { Exchange } from "./types";
+
 export function ThemeToggle() {
-  const { dark, toggle } = useContext(Session);
+  const { dark, toggle } = useAuth();
   return (
     <button className="icon" aria-label="Switch theme" onClick={toggle}>
       {dark ? <Sun /> : <Moon />}
@@ -119,6 +106,14 @@ export function Password({ label, name }: { label: string; name: string }) {
           name={name}
           required
           minLength={8}
+          maxLength={256}
+          autoComplete={
+            name === "old"
+              ? "current-password"
+              : name === "new" || name === "confirm"
+                ? "new-password"
+                : undefined
+          }
           type={show ? "text" : "password"}
         />
       </label>

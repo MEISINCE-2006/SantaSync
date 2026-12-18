@@ -1,4 +1,6 @@
-﻿import { useContext } from "react";
+import { toast } from "sonner";
+import { useAuth } from "./hooks/useAuth";
+
 import {
   Link,
   useNavigate,
@@ -6,7 +8,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { z } from "zod";
-import { Session, Logo, Password, ThemeToggle, useAction } from "./ui";
+import { Logo, Password, ThemeToggle, useAction } from "./ui";
 import { auth, mock } from "./auth";
 const titles: Record<string, string> = {
   login: "Welcome back",
@@ -14,13 +16,14 @@ const titles: Record<string, string> = {
   verify: "Verify email",
   forgot: "Forgot password",
   reset: "Reset password",
+  "new-password": "Set new password",
   settings: "Profile",
 };
 export default function Account() {
   const p = useLocation().pathname.slice(1),
     [params] = useSearchParams(),
     nav = useNavigate(),
-    { user, refresh, logout } = useContext(Session),
+    { user, refresh, logout, login: signIn, loading } = useAuth(),
     { run, busy, feedback } = useAction();
   const settings = p === "settings",
     login = p === "login",
@@ -48,6 +51,7 @@ export default function Account() {
                 : "Accounts reset on reload."}
           </p>
         )}
+        {code && <p>Enter the six-digit code sent to your email.</p>}
         <form
           onSubmit={(ev) => {
             ev.preventDefault();
@@ -58,6 +62,14 @@ export default function Account() {
               async () => {
                 const email = d.email.trim().toLowerCase(),
                   suffix = q + "&email=" + encodeURIComponent(email);
+                if (!z.email().safeParse(email).success)
+                  throw Error("Enter a valid email address");
+                if (
+                  d.password &&
+                  !login &&
+                  !z.string().min(8).max(256).safeParse(d.password).success
+                )
+                  throw Error("Use 8 to 256 characters for your password");
                 if (
                   d.password &&
                   d.confirm !== undefined &&
@@ -67,34 +79,60 @@ export default function Account() {
                 if (profile) {
                   if (
                     !z.string().trim().min(1).safeParse(d.name).success ||
-                    !d.city.trim()
+                    (mock && settings && !d.city.trim())
                   )
-                    throw Error("Enter name and city");
+                    throw Error("Enter your full name");
                   const info = {
                     email,
                     name: d.name.trim(),
-                    city: d.city.trim(),
+                    city: d.city?.trim() ?? "",
                     reminders: !!d.reminders || !settings,
                   };
                   if (settings) {
-                    await auth.update(info);
+                    if (!user) throw Error("Sign in again");
+                    await auth.update({ ...user, ...info });
                     await refresh();
                     return;
                   }
-                  await auth.register(info, d.password);
-                  nav("/verify" + suffix);
+                  const step = await auth.register(info, d.password);
+                  toast.success(
+                    step === "verify"
+                      ? "Check your email for a verification code."
+                      : "Account created. Sign in to continue.",
+                  );
+                  nav("/" + step + suffix);
                 } else if (login) {
-                  await auth.login(email, d.password);
-                  await refresh();
+                  const step = await signIn(email, d.password);
+                  if (step !== "signedIn") {
+                    toast.info(
+                      step === "verify"
+                        ? "Verify your email to continue."
+                        : "Reset your password to continue.",
+                    );
+                    nav("/" + step + suffix);
+                    return;
+                  }
+                  toast.success("Signed in");
                   nav(/^\/(?![\/\\])/.test(next) ? next : "/dashboard", {
                     replace: true,
                   });
+                } else if (p === "new-password") {
+                  await auth.finishChallenge(d.password);
+                  await refresh();
+                  toast.success("Password updated");
+                  nav("/dashboard", { replace: true });
                 } else if (p === "forgot") {
                   await auth.forgot(email);
+                  toast.success("Check your email for a reset code.");
                   nav("/reset" + suffix);
                 } else {
                   if (p === "verify") await auth.verify(email, d.code);
                   else await auth.reset(email, d.code, d.password);
+                  toast.success(
+                    p === "verify"
+                      ? "Email verified. Sign in to continue."
+                      : "Password reset. Sign in with your new password.",
+                  );
                   nav("/login" + suffix);
                 }
               },
@@ -113,15 +151,17 @@ export default function Account() {
                   defaultValue={user?.name}
                 />
               </label>
-              <label>
-                City
-                <input
-                  name="city"
-                  required
-                  maxLength={80}
-                  defaultValue={user?.city}
-                />
-              </label>
+              {settings && mock && (
+                <label>
+                  City
+                  <input
+                    name="city"
+                    required
+                    maxLength={80}
+                    defaultValue={user?.city}
+                  />
+                </label>
+              )}
             </>
           )}
           <label>
@@ -130,7 +170,7 @@ export default function Account() {
               type="email"
               name="email"
               required
-              readOnly={settings}
+              readOnly={settings || p === "new-password"}
               defaultValue={
                 settings
                   ? user?.email
@@ -145,6 +185,7 @@ export default function Account() {
               <input
                 required
                 name="code"
+                autoComplete="one-time-code"
                 inputMode="numeric"
                 pattern="[0-9]{6}"
               />
@@ -152,11 +193,14 @@ export default function Account() {
           )}
           {!settings && p !== "forgot" && p !== "verify" && (
             <>
-              <Password name="password" label="Password" />
+              <Password
+                name="password"
+                label={p === "new-password" ? "New password" : "Password"}
+              />
               {!login && <Password name="confirm" label="Confirm password" />}
             </>
           )}
-          {settings && (
+          {settings && mock && (
             <label>
               <input
                 type="checkbox"
@@ -166,7 +210,33 @@ export default function Account() {
               Email reminders
             </label>
           )}
-          <button disabled={busy}>
+          {code && (
+            <button
+              type="button"
+              className="small"
+              disabled={busy}
+              onClick={(ev) => {
+                const form = ev.currentTarget.form!;
+                const email = String(new FormData(form).get("email"))
+                  .trim()
+                  .toLowerCase();
+                run(async () => {
+                  if (!z.email().safeParse(email).success)
+                    throw Error("Enter a valid email address");
+                  if (p === "verify") await auth.resend(email);
+                  else await auth.forgot(email);
+                  const input = form.elements.namedItem(
+                    "code",
+                  ) as HTMLInputElement;
+                  input.value = "";
+                  input.focus();
+                }, "New code sent. Check your email.");
+              }}
+            >
+              Resend code
+            </button>
+          )}
+          <button disabled={busy || loading}>
             {settings
               ? "Save profile"
               : login
@@ -212,7 +282,7 @@ export default function Account() {
             <Password name="new" label="New password" />
             <button disabled={busy}>Change password</button>
           </form>
-          <button className="small" onClick={logout}>
+          <button className="small" disabled={busy} onClick={logout}>
             Logout
           </button>
         </section>

@@ -1,4 +1,4 @@
-﻿import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 function controls(page: Page) {
   const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).click(),
@@ -30,7 +30,6 @@ test("registration and mobile theme", async ({ page }) => {
   await link("Create account");
   for (const [k, v] of Object.entries({
     name: "Mira Rao",
-    city: "Pune",
     email: "mira@example.com",
     password: "Winter123!",
     confirm: "Winter123!",

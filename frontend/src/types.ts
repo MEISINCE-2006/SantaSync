@@ -1,9 +1,3 @@
-export interface Profile {
-  name: string;
-  city: string;
-  email: string;
-  reminders: boolean;
-}
 export interface Member {
   id: string;
   name: string;

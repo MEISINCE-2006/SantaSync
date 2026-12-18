@@ -1,4 +1,4 @@
-﻿import axios from "axios";
+import axios from "axios";
 import { auth, mock } from "./auth";
 import type {
   Exchange,
@@ -53,7 +53,10 @@ async function call<T>(
     return structuredClone(
       await (await import("./mock")).respond(url, method, data),
     ) as T;
-  return (await client.request<T>({ url, method, data })).data;
+  const response = await client.request<T>({ url, method, data });
+  if (String(response.headers["content-type"]).includes("text/html"))
+    throw Error("Exchange API unavailable. Check VITE_API_BASE_URL.");
+  return response.data;
 }
 const path = (id: string) => "/events/" + encodeURIComponent(id);
 export const api = {
